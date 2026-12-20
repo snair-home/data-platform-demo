@@ -23,11 +23,13 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip }
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v7
         with: { node-version: "22", cache: npm }
+      - uses: astral-sh/setup-uv@v10
+        with: { enable-cache: true }
       - run: make setup
       - run: make ci
 
@@ -45,27 +47,29 @@ jobs:
       DATA_LABEL: NYC TLC Yellow Taxi trip records (public data; accuracy not guaranteed by the TLC)
       MONTHS: ${{ vars.MONTHS || '2024-01 2024-02 2024-03' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip }
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v7
         with: { node-version: "22", cache: npm }
+      - uses: astral-sh/setup-uv@v10
+        with: { enable-cache: true }
       - run: make setup
       - id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: Ingest new months into MotherDuck
-        run: python ingestion/load_raw.py --source tlc --target md:${MOTHERDUCK_DB} --months ${MONTHS}
+        run: .venv/bin/python ingestion/load_raw.py --source tlc --target md:${MOTHERDUCK_DB} --months ${MONTHS}
       - name: Transform and test with dbt
-        run: dbt build --project-dir dbt --profiles-dir dbt
+        run: .venv/bin/dbt build --project-dir dbt --profiles-dir dbt
       - name: Export marts and assemble the site
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           rm -rf public && mkdir -p public
-          python scripts/export_marts.py --source md:${MOTHERDUCK_DB} --out public/data
-          python scripts/build_site.py
-      - uses: actions/upload-pages-artifact@v3
+          .venv/bin/python scripts/export_marts.py --source md:${MOTHERDUCK_DB} --out public/data
+          .venv/bin/python scripts/build_site.py
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: public
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

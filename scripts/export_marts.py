@@ -65,6 +65,15 @@ def main() -> None:
     top_flow = con.execute(
         "SELECT pickup_borough, dropoff_borough, trips FROM main.mart_borough_flows ORDER BY trips DESC LIMIT 1"
     ).fetchone()
+    tip_boroughs = con.execute(
+        """
+        SELECT pickup_borough, round(100*sum(tip_total)/nullif(sum(fare_total),0),1) pct
+        FROM main.mart_daily_summary
+        WHERE payment_type_desc = 'Credit card'
+          AND pickup_borough IN ('Manhattan', 'Queens', 'Brooklyn', 'Bronx', 'Staten Island')
+        GROUP BY 1 ORDER BY 2 DESC
+        """
+    ).fetchall()
 
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     total_all = sum(p[1] for p in payments)
@@ -77,6 +86,13 @@ def main() -> None:
             f"- Flex Fare trips (payment_type 0: app-booked, upfront-price) are {100 * flex / total_all:.0f}% of all trips."
             " They carry no recorded tips, passenger counts or rate codes in the source data.\n"
         )
+    tip_borough_line = ""
+    if tip_boroughs:
+        hi, lo = tip_boroughs[0], tip_boroughs[-1]
+        tip_borough_line = (
+            f"- Highest recorded tipping on credit-card trips: {hi[0]} ({hi[1]}% of fare);"
+            f" lowest of the five boroughs: {lo[0]} ({lo[1]}%).\n"
+        )
 
     md = f"""Data: {label}.
 Refreshed: {built_at}.
@@ -88,7 +104,7 @@ Findings in this build:
 - Busiest hour of day is {int(busiest[0])}:00; busiest day of week is {DAYS[int(busiest_day[0]) - 1]}.
 - Payment mix by trips: {pay_txt}.
 {flex_line}- Tips on credit-card trips average {card}% of the fare (cash tips are not recorded in the source).
-- Largest borough flow: {top_flow[0]} to {top_flow[1]} with {int(top_flow[2]):,} trips.
+{tip_borough_line}- Largest borough flow: {top_flow[0]} to {top_flow[1]} with {int(top_flow[2]):,} trips.
 """
     (out / "summary.md").write_text(md, encoding="utf-8")
     (out / "summary.json").write_text(

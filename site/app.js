@@ -91,6 +91,50 @@ const PAYMENT_COLORS = {
   "Other": "#94a3b8",
 };
 
+async function drawTipsByBorough() {
+  const BOROUGHS = ["Manhattan", "Queens", "Brooklyn", "Bronx", "Staten Island"];
+  const rowsData = await rows(`
+    SELECT pickup_borough AS b,
+           100 * sum(tip_total) / nullif(sum(fare_total), 0) AS pct,
+           sum(trips) AS n
+    FROM mart_daily_summary
+    WHERE payment_type_desc = 'Credit card'
+    GROUP BY 1`);
+  const data = rowsData
+    .filter((r) => BOROUGHS.includes(r.b))
+    .sort((a, b2) => b2.pct - a.pct);
+  charts["c-tips"]?.destroy();
+  charts["c-tips"] = new Chart($("c-tips"), {
+    type: "bar",
+    data: {
+      labels: data.map((r) => r.b),
+      datasets: [{
+        label: "Tip % of fare",
+        data: data.map((r) => r.pct),
+        backgroundColor: css("--accent2"),
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (c) => `${c.parsed.x.toFixed(1)}% of fare · ${fmt(data[c.dataIndex].n)} card trips`,
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { color: css("--muted"), callback: (v) => v + "%" }, grid: { color: css("--line") }, beginAtZero: true },
+        y: { ticks: { color: css("--muted") }, grid: { display: false } },
+      },
+    },
+  });
+}
+
 async function drawPaymentMix() {
   const mix = await rows(`
     SELECT strftime(date_trunc('week', pickup_date), '%Y-%m-%d') AS wk,
@@ -150,6 +194,7 @@ async function initStatic() {
   draw("c-hourly", "bar", hourly.map((r) => `${r.h}:00`), hourly.map((r) => r.trips), "Trips", css("--accent2"));
 
   await drawPaymentMix();
+  await drawTipsByBorough();
 
   const flows = await rows(`SELECT pickup_borough, dropoff_borough, trips, avg_fare FROM mart_borough_flows ORDER BY trips DESC LIMIT 10`);
   const tb = $("t-flows").querySelector("tbody");

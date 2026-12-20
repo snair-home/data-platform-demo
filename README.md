@@ -15,11 +15,11 @@
 | Warehouse | DuckDB locally, MotherDuck in production, selected by one profile switch |
 | Orchestration and cost | `.github/workflows/refresh.yml`: daily GitHub Actions run; the whole stack costs $0 |
 | Serving | `site/` and `scripts/`: static page, in-browser DuckDB-WASM, no server and no exposed credentials |
-| Engineering practice | `AGENTS.md`, `ARCHITECTURE.md`, decision records in `docs/decisions/` |
+| Engineering practice | [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md), decision records in [docs/decisions/](docs/decisions/) |
 
 ## Architecture in one paragraph
 
-Python loads raw trip records into a `raw` schema. dbt cleans them in staging and builds three small marts whose column names and types are enforced as contracts. An export step writes the marts as CSV (read by the browser) and Parquet (for download), plus a plain-text summary. A static page loads the CSVs into DuckDB-WASM, so every filter and chart is a real SQL query running on the visitor's machine. A scheduled workflow refreshes the warehouse and redeploys the site daily: ingestion auto-detects the latest published TLC month and keeps a rolling three-month window, pruning older months so storage and compute stay bounded in the free tier. See `ARCHITECTURE.md`.
+Python loads raw trip records into a `raw` schema. dbt cleans them in staging and builds three small marts whose column names and types are enforced as contracts. An export step writes the marts as CSV (read by the browser) and Parquet (for download), plus a plain-text summary. A static page loads the CSVs into DuckDB-WASM, so every filter and chart is a real SQL query running on the visitor's machine. A scheduled workflow refreshes the warehouse and redeploys the site daily: ingestion auto-detects the latest published TLC month and keeps a rolling three-month window, pruning older months so storage and compute stay bounded in the free tier. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Run it locally (no accounts needed)
 

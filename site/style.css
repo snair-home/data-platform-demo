@@ -13,6 +13,8 @@ h1 { margin: 0 0 .5rem; font-size: 1.9rem; }
 h2 { margin: 2rem 0 .5rem; font-size: 1.3rem; }
 h3 { margin: 1.5rem 0 .5rem; font-size: 1.05rem; }
 .lead { color: var(--muted); max-width: 46rem; }
+.repo-link { font-size: .85rem; font-weight: 500; color: var(--accent2); text-decoration: none; vertical-align: middle; margin-left: .5rem; }
+.repo-link:hover { text-decoration: underline; }
 .banner { display: inline-block; margin: .25rem 0 0; padding: .3rem .7rem; border-radius: 6px; background: var(--card); border: 1px solid var(--line); font-size: .9rem; }
 pre#summary { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; font: .9rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .tldr { margin: .6rem 0 0; font-size: .98rem; font-weight: 500; color: var(--accent2); max-width: 60rem; }

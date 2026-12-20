@@ -11,7 +11,7 @@
 </head>
 <body>
 <header>
-  <h1>NYC Taxi Analytics</h1>
+  <h1>NYC Taxi Analytics <a class="repo-link" href="https://github.com/snair-home/data-platform-demo" title="Source on GitHub">source ↗</a></h1>
   <p class="lead">A small end-to-end data platform: ingestion, dbt with contract tests, a DuckDB/MotherDuck warehouse, and this dashboard, which runs SQL in your browser with DuckDB-WASM. Every control below issues a real query against the data files; nothing is pre-rendered.</p>
   <p id="datalabel" class="banner" role="note"></p>
   <p class="tldr"><!--TLDR--></p>
@@ -66,7 +66,7 @@ ORDER BY trips DESC</textarea>
 </main>
 
 <footer>
-  <p>Pipeline: Python ingestion → dbt (contract-enforced marts, quality gates) → MotherDuck/DuckDB → CSV and Parquet extracts → this page. Source code and architecture notes are in the repository (see <a href="llms.txt">llms.txt</a>).</p>
+  <p>Pipeline: Python ingestion → dbt (contract-enforced marts, quality gates) → MotherDuck/DuckDB → CSV and Parquet extracts → this page. Source, tests and architecture notes: <a href="https://github.com/snair-home/data-platform-demo">github.com/snair-home/data-platform-demo</a> (machine-readable summary: <a href="llms.txt">llms.txt</a>).</p>
 </footer>
 
 <script src="vendor/chart/chart.umd.min.js"></script>

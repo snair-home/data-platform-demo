@@ -64,6 +64,24 @@ function css(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+function draw(id, type, labels, data, label, color) {
+  charts[id]?.destroy();
+  charts[id] = new Chart($(id), {
+    type,
+    data: { labels, datasets: [{ label, data, borderColor: color, backgroundColor: color, pointRadius: 0, tension: 0.2, borderWidth: 2 }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: css("--muted"), maxTicksLimit: 10 }, grid: { color: css("--line") } },
+        y: { ticks: { color: css("--muted") }, grid: { color: css("--line") }, beginAtZero: true },
+      },
+    },
+  });
+}
+
 const PAYMENT_COLORS = {
   "Credit card": "#6ea0ff",
   "Flex Fare": "#f2c14e",
@@ -236,6 +254,10 @@ async function refresh() {
   $("k-dist").textContent = fmt(k.avg_dist, 2);
   $("k-tip").textContent = k.tip_pct == null ? "–" : fmt(k.tip_pct, 1) + "%";
 
+  const daily = await rows(`
+    SELECT CAST(pickup_date AS VARCHAR) AS d, sum(trips) AS trips
+    FROM mart_daily_summary ${w} GROUP BY 1 ORDER BY 1`);
+  draw("c-daily", "line", daily.map((r) => r.d), daily.map((r) => r.trips), "Trips", "#f0997a");
 }
 
 async function initStatic() {

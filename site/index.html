@@ -14,15 +14,10 @@
   <h1>NYC Taxi Analytics</h1>
   <p class="lead">A small end-to-end data platform: ingestion, dbt with contract tests, a DuckDB/MotherDuck warehouse, and this dashboard, which runs SQL in your browser with DuckDB-WASM. Every control below issues a real query against the data files; nothing is pre-rendered.</p>
   <p id="datalabel" class="banner" role="note"></p>
+  <p class="tldr"><!--TLDR--></p>
 </header>
 
 <main>
-  <section id="findings" aria-labelledby="h-findings">
-    <h2 id="h-findings">Findings in the latest build</h2>
-    <pre id="summary"><!--SUMMARY--></pre>
-    <noscript><p>This page's charts and SQL console need JavaScript. The findings above, <a href="summary.md">summary.md</a> and <a href="llms.txt">llms.txt</a> contain the same facts as plain text, and the source tables are available as <a href="data/mart_daily_summary.csv">CSV</a> and <a href="data/mart_daily_summary.parquet">Parquet</a>.</p></noscript>
-  </section>
-
   <section id="controls" aria-labelledby="h-explore">
     <h2 id="h-explore">Explore</h2>
     <p id="status" role="status">Loading DuckDB in your browser (about 35 MB, cached after the first visit)…</p>
@@ -50,6 +45,12 @@
 
     <h3>Top borough-to-borough flows (all data)</h3>
     <table id="t-flows"><thead><tr><th>Pickup</th><th>Dropoff</th><th class="n">Trips</th><th class="n">Avg fare</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="findings" aria-labelledby="h-findings">
+    <h2 id="h-findings">Findings in the latest build</h2>
+    <pre id="summary"><!--SUMMARY--></pre>
+    <noscript><p>This page's charts and SQL console need JavaScript. The findings, <a href="summary.md">summary.md</a> and <a href="llms.txt">llms.txt</a> contain the same facts as plain text, and the source tables are available as <a href="data/mart_daily_summary.csv">CSV</a> and <a href="data/mart_daily_summary.parquet">Parquet</a>.</p></noscript>
   </section>
 
   <section id="sql" aria-labelledby="h-sql">

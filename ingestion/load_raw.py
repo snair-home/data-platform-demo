@@ -13,6 +13,8 @@ Examples:
 import argparse
 import os
 import sys
+import urllib.request
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -37,6 +39,36 @@ TRIPS_SELECT = """
 """
 
 
+def month_add(year: int, month: int, delta: int) -> str:
+    """Shift a year/month by delta months, return 'YYYY-MM'."""
+    m = (year * 12 + month - 1) + delta
+    return f"{m // 12}-{(m % 12) + 1:02d}"
+
+
+def month_exists(month: str) -> bool:
+    """HEAD-probe the TLC CDN: missing months come back as 403/404."""
+    req = urllib.request.Request(TRIP_URL.format(month=month), method="HEAD")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as res:
+            return res.status == 200
+    except urllib.error.HTTPError:
+        return False
+
+
+def rolling_months(n: int) -> list[str]:
+    """The trailing window of n months ending at the latest published TLC month.
+
+    The TLC publishes with a lag of about two months, so probing starts two
+    months back and walks backwards until a published file answers.
+    """
+    today = date.today()
+    for back in range(2, 8):
+        candidate = month_add(today.year, today.month, -back)
+        if month_exists(candidate):
+            return [month_add(*[int(x) for x in candidate.split("-")], -i) for i in range(n - 1, -1, -1)]
+    sys.exit("No published TLC month found in the last 8 months; the source layout may have changed.")
+
+
 def connect(target: str) -> duckdb.DuckDBPyConnection:
     """Open a local DuckDB file or a MotherDuck database (md:<name>)."""
     if target.startswith("md:"):
@@ -55,10 +87,21 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--target", default=os.environ.get("DUCKDB_PATH", "data/demo.duckdb"))
     ap.add_argument("--source", choices=["tlc", "sample"], default="sample")
-    ap.add_argument("--months", nargs="+", required=True, help="e.g. 2024-01 2024-02")
+    ap.add_argument("--months", nargs="+", help="e.g. 2024-01 2024-02")
+    ap.add_argument("--latest", type=int, metavar="N",
+                    help="rolling window: the N months ending at the latest published TLC month; "
+                         "months outside the window are pruned after loading")
     ap.add_argument("--sample-dir", default="data/sample")
     ap.add_argument("--force", action="store_true", help="reload months that are already loaded")
     args = ap.parse_args()
+
+    if args.latest:
+        if args.source != "tlc":
+            sys.exit("--latest only makes sense with --source tlc")
+        args.months = rolling_months(args.latest)
+        print(f"rolling window: {' '.join(args.months)}")
+    if not args.months:
+        sys.exit("give --months or --latest")
 
     con = connect(args.target)
     con.execute("CREATE SCHEMA IF NOT EXISTS raw")
@@ -107,6 +150,17 @@ def main() -> None:
         )
         n = con.execute("SELECT count(*) FROM raw.yellow_trips WHERE source_month = ?", [month]).fetchone()[0]
         print(f"{month}: loaded {n:,} rows from {args.source}")
+
+    if args.latest:
+        stale = con.execute(
+            "SELECT source_month, count(*) FROM raw.yellow_trips WHERE source_month NOT IN ("
+            + ", ".join("?" for _ in args.months)
+            + ") GROUP BY 1",
+            args.months,
+        ).fetchall()
+        for month, count in stale:
+            con.execute("DELETE FROM raw.yellow_trips WHERE source_month = ?", [month])
+            print(f"{month}: pruned {count:,} rows (outside the rolling window)")
 
     con.close()
 

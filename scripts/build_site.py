@@ -64,6 +64,13 @@ def main() -> None:
     summary = (PUBLIC / "data" / "summary.md").read_text(encoding="utf-8")
     page = (PUBLIC / "index.html").read_text(encoding="utf-8")
     page = page.replace("<!--SUMMARY-->", html.escape(summary))
+    hooks = [
+        line.lstrip("- ").strip()
+        for line in summary.splitlines()
+        if line.startswith(("- The rush hour crawl", "- Highest recorded tipping"))
+    ]
+    tldr = " ".join(hooks)
+    page = page.replace("<!--TLDR-->", html.escape(tldr))
     (PUBLIC / "index.html").write_text(page, encoding="utf-8")
     shutil.copy(PUBLIC / "data" / "summary.md", PUBLIC / "summary.md")
 

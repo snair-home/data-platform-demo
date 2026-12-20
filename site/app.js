@@ -174,6 +174,38 @@ async function drawHourHeatmap() {
   el.replaceChildren(tbl, legend);
 }
 
+async function drawSpeedByHour() {
+  const data = await rows(`
+    SELECT hour_of_day AS h,
+           sum(avg_speed_mph * trips) FILTER (day_of_week <= 5) / sum(trips) FILTER (day_of_week <= 5) AS wd,
+           sum(avg_speed_mph * trips) FILTER (day_of_week > 5) / sum(trips) FILTER (day_of_week > 5) AS we
+    FROM mart_hourly_profile GROUP BY 1 ORDER BY 1`);
+  charts["c-speed"]?.destroy();
+  charts["c-speed"] = new Chart($("c-speed"), {
+    type: "line",
+    data: {
+      labels: data.map((r) => `${r.h}:00`),
+      datasets: [
+        { label: "Weekday", data: data.map((r) => r.wd), borderColor: css("--accent"), backgroundColor: css("--accent"), pointRadius: 0, tension: 0.3, borderWidth: 2 },
+        { label: "Weekend", data: data.map((r) => r.we), borderColor: "#f2c14e", backgroundColor: "#f2c14e", pointRadius: 0, tension: 0.3, borderWidth: 2 },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: {
+        legend: { display: true, labels: { color: css("--muted") } },
+        tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.parsed.y.toFixed(1)} mph` } },
+      },
+      scales: {
+        x: { ticks: { color: css("--muted"), maxTicksLimit: 12 }, grid: { color: css("--line") } },
+        y: { ticks: { color: css("--muted"), callback: (v) => v + " mph" }, grid: { color: css("--line") }, beginAtZero: true },
+      },
+    },
+  });
+}
+
 async function drawPaymentMix() {
   const mix = await rows(`
     SELECT strftime(date_trunc('week', pickup_date), '%Y-%m-%d') AS wk,
@@ -225,12 +257,13 @@ async function refresh() {
   const daily = await rows(`
     SELECT CAST(pickup_date AS VARCHAR) AS d, sum(trips) AS trips
     FROM mart_daily_summary ${w} GROUP BY 1 ORDER BY 1`);
-  draw("c-daily", "line", daily.map((r) => r.d), daily.map((r) => r.trips), "Trips", css("--accent"));
+  draw("c-daily", "line", daily.map((r) => r.d), daily.map((r) => r.trips), "Trips", "#f0997a");
 }
 
 async function initStatic() {
   drawHourHeatmap();
 
+  await drawSpeedByHour();
   await drawPaymentMix();
   await drawTipsByBorough();
 

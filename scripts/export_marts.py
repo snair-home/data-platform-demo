@@ -65,6 +65,13 @@ def main() -> None:
     top_flow = con.execute(
         "SELECT pickup_borough, dropoff_borough, trips FROM main.mart_borough_flows ORDER BY trips DESC LIMIT 1"
     ).fetchone()
+    speed_hours = con.execute(
+        """
+        SELECT hour_of_day,
+               sum(avg_speed_mph * trips) FILTER (day_of_week <= 5) / sum(trips) FILTER (day_of_week <= 5) AS mph
+        FROM main.mart_hourly_profile GROUP BY 1 ORDER BY 2
+        """
+    ).fetchall()
     tip_boroughs = con.execute(
         """
         SELECT pickup_borough, round(100*sum(tip_total)/nullif(sum(fare_total),0),1) pct
@@ -86,6 +93,14 @@ def main() -> None:
             f"- Flex Fare trips (payment_type 0: app-booked, upfront-price) are {100 * flex / total_all:.0f}% of all trips."
             " They carry no recorded tips, passenger counts or rate codes in the source data.\n"
         )
+    speed_line = ""
+    if speed_hours and speed_hours[0][1] is not None:
+        slowest, fastest = speed_hours[0], speed_hours[-1]
+        drop = round(100 * (1 - slowest[1] / fastest[1]))
+        speed_line = (
+            f"- The rush hour crawl: weekday trips average {slowest[1]:.1f} mph at {int(slowest[0])}:00"
+            f" versus {fastest[1]:.1f} mph at {int(fastest[0])}:00 — a {drop}% drop.\n"
+        )
     tip_borough_line = ""
     if tip_boroughs:
         hi, lo = tip_boroughs[0], tip_boroughs[-1]
@@ -104,7 +119,7 @@ Findings in this build:
 - Busiest hour of day is {int(busiest[0])}:00; busiest day of week is {DAYS[int(busiest_day[0]) - 1]}.
 - Payment mix by trips: {pay_txt}.
 {flex_line}- Tips on credit-card trips average {card}% of the fare (cash tips are not recorded in the source).
-{tip_borough_line}- Largest borough flow: {top_flow[0]} to {top_flow[1]} with {int(top_flow[2]):,} trips.
+{tip_borough_line}{speed_line}- Largest borough flow: {top_flow[0]} to {top_flow[1]} with {int(top_flow[2]):,} trips.
 """
     (out / "summary.md").write_text(md, encoding="utf-8")
     (out / "summary.json").write_text(

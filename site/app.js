@@ -83,13 +83,96 @@ function draw(id, type, labels, data, label, color) {
 }
 
 const PAYMENT_COLORS = {
-  "Credit card": "#2563eb",
-  "Flex Fare": "#f59e0b",
-  "Cash": "#0f766e",
-  "No charge": "#8b5cf6",
-  "Dispute": "#dc2626",
-  "Other": "#94a3b8",
+  "Credit card": "#6ea0ff",
+  "Flex Fare": "#f2c14e",
+  "Cash": "#7ccbb5",
+  "No charge": "#b79ced",
+  "Dispute": "#e88a8a",
+  "Other": "#aeb9c6",
 };
+
+async function drawTipsByBorough() {
+  const BOROUGHS = ["Manhattan", "Queens", "Brooklyn", "Bronx", "Staten Island"];
+  const rowsData = await rows(`
+    SELECT pickup_borough AS b,
+           100 * sum(tip_total) / nullif(sum(fare_total), 0) AS pct,
+           sum(trips) AS n
+    FROM mart_daily_summary
+    WHERE payment_type_desc = 'Credit card'
+    GROUP BY 1`);
+  const data = rowsData
+    .filter((r) => BOROUGHS.includes(r.b))
+    .sort((a, b2) => b2.pct - a.pct);
+  charts["c-tips"]?.destroy();
+  charts["c-tips"] = new Chart($("c-tips"), {
+    type: "bar",
+    data: {
+      labels: data.map((r) => r.b),
+      datasets: [{
+        label: "Tip % of fare",
+        data: data.map((r) => r.pct),
+        backgroundColor: css("--accent3"),
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (c) => `${c.parsed.x.toFixed(1)}% of fare · ${fmt(data[c.dataIndex].n)} card trips`,
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { color: css("--muted"), callback: (v) => v + "%" }, grid: { color: css("--line") }, beginAtZero: true },
+        y: { ticks: { color: css("--muted") }, grid: { display: false } },
+      },
+    },
+  });
+}
+
+async function drawHourHeatmap() {
+  const DAYNAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const data = await rows(`SELECT day_of_week AS d, hour_of_day AS h, sum(trips) AS trips FROM mart_hourly_profile GROUP BY 1, 2`);
+  const totals = {};
+  for (const r of data) totals[r.d] = (totals[r.d] || 0) + r.trips;
+  const share = {};
+  let maxShare = 0;
+  for (const r of data) {
+    share[`${r.d}-${r.h}`] = (100 * r.trips) / totals[r.d];
+    maxShare = Math.max(maxShare, share[`${r.d}-${r.h}`]);
+  }
+  const tbl = document.createElement("table");
+  tbl.className = "heat";
+  const head = document.createElement("tr");
+  head.append(document.createElement("th"));
+  for (let h = 0; h < 24; h++) {
+    head.append(Object.assign(document.createElement("th"), { textContent: h % 3 === 0 ? `${h}` : "" }));
+  }
+  tbl.append(head);
+  for (let d = 1; d <= 7; d++) {
+    const tr = document.createElement("tr");
+    tr.append(Object.assign(document.createElement("th"), { textContent: DAYNAMES[d - 1] }));
+    for (let h = 0; h < 24; h++) {
+      const v = share[`${d}-${h}`] || 0;
+      const td = document.createElement("td");
+      const intensity = Math.max(0.04, v / maxShare);
+      td.style.background = `color-mix(in srgb, var(--accent2) ${Math.round(intensity * 100)}%, transparent)`;
+      td.title = `${DAYNAMES[d - 1]} ${h}:00\u2013${h + 1}:00 \u2014 ${v.toFixed(1)}% of ${DAYNAMES[d - 1]} trips`;
+      tr.append(td);
+    }
+    tbl.append(tr);
+  }
+  const legend = document.createElement("div");
+  legend.className = "heat-legend";
+  legend.innerHTML = `<span>0%</span><span class="swatch"></span><span>${maxShare.toFixed(0)}% of the day's trips</span>`;
+  const el = $("c-heat");
+  el.replaceChildren(tbl, legend);
+}
 
 async function drawPaymentMix() {
   const mix = await rows(`
@@ -146,10 +229,10 @@ async function refresh() {
 }
 
 async function initStatic() {
-  const hourly = await rows(`SELECT hour_of_day AS h, sum(trips) AS trips FROM mart_hourly_profile GROUP BY 1 ORDER BY 1`);
-  draw("c-hourly", "bar", hourly.map((r) => `${r.h}:00`), hourly.map((r) => r.trips), "Trips", css("--accent2"));
+  drawHourHeatmap();
 
   await drawPaymentMix();
+  await drawTipsByBorough();
 
   const flows = await rows(`SELECT pickup_borough, dropoff_borough, trips, avg_fare FROM mart_borough_flows ORDER BY trips DESC LIMIT 10`);
   const tb = $("t-flows").querySelector("tbody");

@@ -24,7 +24,7 @@ select
 from {{ source('raw', 'yellow_trips') }}
 where pickup_at < dropoff_at
   and date_diff('minute', pickup_at, dropoff_at) <= 360   -- trips over 6h are data errors
-  and trip_distance_mi > 0
+  and trip_distance_mi >= 0  -- zero-distance rows are real trips with uncaptured mileage (see docs/decisions/0006)
   and trip_distance_mi <= 200
   and fare_amount >= 0
   and total_amount between 0 and 1000

@@ -1,0 +1,14 @@
+# Paths are relative to the repo root, where every command is run from.
+# dev  = local DuckDB file (no account needed)
+# prod = MotherDuck; the token comes from the `motherduck_token` env var.
+taxi_demo:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', 'data/demo.duckdb') }}"
+      threads: 4
+    prod:
+      type: duckdb
+      path: "md:{{ env_var('MOTHERDUCK_DB', 'demo_taxi') }}"
+      threads: 4

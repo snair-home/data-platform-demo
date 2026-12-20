@@ -1,0 +1,14 @@
+name: taxi_demo
+version: "1.0.0"
+config-version: 2
+profile: taxi_demo
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+models:
+  taxi_demo:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

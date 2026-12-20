@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: stg_yellow_trips
+    description: Validated yellow-taxi trips. One row per trip that passes the validity rules.
+    columns:
+      - name: pickup_at
+        data_tests: [not_null]
+      - name: payment_type_desc
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Credit card", "Cash", "No charge", "Dispute", "Other"]
+  - name: stg_taxi_zones
+    description: Taxi zone lookup (zone to borough).
+    columns:
+      - name: location_id
+        data_tests: [not_null, unique]

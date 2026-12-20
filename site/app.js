@@ -1,0 +1,212 @@
+// Loads three mart CSVs into DuckDB-WASM and drives the dashboard with SQL.
+// DuckDB-WASM and Chart.js are served from ./vendor (copied from npm at build time).
+import * as duckdb from "./vendor/duckdb/duckdb-browser.mjs";
+
+const $ = (id) => document.getElementById(id);
+const TABLES = ["mart_daily_summary", "mart_hourly_profile", "mart_borough_flows"];
+const abs = (p) => new URL(p, document.baseURI).href;
+
+let conn;
+const charts = {};
+
+const esc = (s) => String(s).replace(/'/g, "''");
+const num = (v) => (typeof v === "bigint" ? Number(v) : v);
+const fmt = (n, d = 0) =>
+  n === null || n === undefined || Number.isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+
+async function rows(sql) {
+  const table = await conn.query(sql);
+  const dateCols = table.schema.fields.filter((f) => /^Date/.test(String(f.type))).map((f) => f.name);
+  return table.toArray().map((r) => {
+    const o = r.toJSON();
+    for (const k of Object.keys(o)) o[k] = num(o[k]);
+    // SUM() of integers is a 128-bit decimal in Arrow; turn any such object into a plain number.
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (v !== null && typeof v === "object" && !(v instanceof Date)) o[k] = Number(v);
+    }
+    // Arrow returns DATE columns as epoch milliseconds; show them as ISO dates.
+    for (const k of dateCols) if (typeof o[k] === "number") o[k] = new Date(o[k]).toISOString().slice(0, 10);
+    return o;
+  });
+}
+
+function setStatus(text, isError = false) {
+  const el = $("status");
+  el.textContent = text;
+  el.classList.toggle("err", isError);
+}
+
+async function startDuckDB() {
+  const worker = new Worker(abs("vendor/duckdb/duckdb-browser-eh.worker.js"));
+  const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
+  await db.instantiate(abs("vendor/duckdb/duckdb-eh.wasm"));
+  conn = await db.connect();
+  for (const name of TABLES) {
+    const res = await fetch(abs(`data/${name}.csv`));
+    if (!res.ok) throw new Error(`Could not load ${name}.csv (${res.status})`);
+    await db.registerFileBuffer(`${name}.csv`, new Uint8Array(await res.arrayBuffer()));
+    await conn.query(`CREATE VIEW ${name} AS SELECT * FROM read_csv('${name}.csv', header = true, auto_detect = true)`);
+  }
+}
+
+function where() {
+  const parts = [];
+  const from = $("f-from").value, to = $("f-to").value;
+  if (from) parts.push(`pickup_date >= DATE '${esc(from)}'`);
+  if (to) parts.push(`pickup_date <= DATE '${esc(to)}'`);
+  if ($("f-borough").value !== "All") parts.push(`pickup_borough = '${esc($("f-borough").value)}'`);
+  if ($("f-payment").value !== "All") parts.push(`payment_type_desc = '${esc($("f-payment").value)}'`);
+  return parts.length ? "WHERE " + parts.join(" AND ") : "";
+}
+
+function css(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function draw(id, type, labels, data, label, color) {
+  charts[id]?.destroy();
+  charts[id] = new Chart($(id), {
+    type,
+    data: { labels, datasets: [{ label, data, borderColor: color, backgroundColor: color, pointRadius: 0, tension: 0.2, borderWidth: 2 }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: css("--muted"), maxTicksLimit: 10 }, grid: { color: css("--line") } },
+        y: { ticks: { color: css("--muted") }, grid: { color: css("--line") }, beginAtZero: true },
+      },
+    },
+  });
+}
+
+async function refresh() {
+  const w = where();
+  const [k] = await rows(`
+    SELECT sum(trips) AS trips,
+           sum(fare_total) / nullif(sum(trips), 0) AS avg_fare,
+           sum(avg_distance_mi * trips) / nullif(sum(trips), 0) AS avg_dist,
+           100 * sum(tip_total) FILTER (payment_type_desc = 'Credit card')
+               / nullif(sum(fare_total) FILTER (payment_type_desc = 'Credit card'), 0) AS tip_pct
+    FROM mart_daily_summary ${w}`);
+  $("k-trips").textContent = fmt(k.trips);
+  $("k-fare").textContent = k.avg_fare == null ? "–" : "$" + fmt(k.avg_fare, 2);
+  $("k-dist").textContent = fmt(k.avg_dist, 2);
+  $("k-tip").textContent = k.tip_pct == null ? "–" : fmt(k.tip_pct, 1) + "%";
+
+  const daily = await rows(`
+    SELECT CAST(pickup_date AS VARCHAR) AS d, sum(trips) AS trips
+    FROM mart_daily_summary ${w} GROUP BY 1 ORDER BY 1`);
+  draw("c-daily", "line", daily.map((r) => r.d), daily.map((r) => r.trips), "Trips", css("--accent"));
+}
+
+async function initStatic() {
+  const hourly = await rows(`SELECT hour_of_day AS h, sum(trips) AS trips FROM mart_hourly_profile GROUP BY 1 ORDER BY 1`);
+  draw("c-hourly", "bar", hourly.map((r) => `${r.h}:00`), hourly.map((r) => r.trips), "Trips", css("--accent2"));
+
+  const flows = await rows(`SELECT pickup_borough, dropoff_borough, trips, avg_fare FROM mart_borough_flows ORDER BY trips DESC LIMIT 10`);
+  const tb = $("t-flows").querySelector("tbody");
+  tb.replaceChildren();
+  for (const f of flows) {
+    const tr = document.createElement("tr");
+    [f.pickup_borough, f.dropoff_borough, fmt(f.trips), "$" + fmt(f.avg_fare, 2)].forEach((v, i) => {
+      const td = document.createElement("td");
+      td.textContent = v;
+      if (i > 1) td.className = "n";
+      tr.append(td);
+    });
+    tb.append(tr);
+  }
+}
+
+async function initFilters() {
+  const [r] = await rows(`SELECT CAST(min(pickup_date) AS VARCHAR) AS lo, CAST(max(pickup_date) AS VARCHAR) AS hi FROM mart_daily_summary`);
+  for (const id of ["f-from", "f-to"]) {
+    $(id).min = r.lo;
+    $(id).max = r.hi;
+  }
+  $("f-from").value = r.lo;
+  $("f-to").value = r.hi;
+  for (const [id, col] of [["f-borough", "pickup_borough"], ["f-payment", "payment_type_desc"]]) {
+    const vals = await rows(`SELECT DISTINCT ${col} AS v FROM mart_daily_summary ORDER BY 1`);
+    for (const { v } of vals) $(id).append(new Option(v, v));
+  }
+  for (const id of ["f-from", "f-to", "f-borough", "f-payment"]) {
+    $(id).disabled = false;
+    $(id).addEventListener("change", () => refresh().catch((e) => setStatus(e.message, true)));
+  }
+}
+
+function renderResult(data) {
+  const t = $("t-result");
+  t.replaceChildren();
+  if (!data.length) {
+    t.append(Object.assign(document.createElement("caption"), { textContent: "No rows." }));
+    return;
+  }
+  const cols = Object.keys(data[0]);
+  const head = document.createElement("tr");
+  cols.forEach((c) => head.append(Object.assign(document.createElement("th"), { textContent: c })));
+  const thead = document.createElement("thead");
+  thead.append(head);
+  t.append(thead);
+  const body = document.createElement("tbody");
+  t.append(body);
+  for (const r of data.slice(0, 200)) {
+    const tr = document.createElement("tr");
+    cols.forEach((c) => {
+      const v = r[c];
+      const td = document.createElement("td");
+      td.textContent = typeof v === "number" ? fmt(v, Number.isInteger(v) ? 0 : 2) : v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "");
+      if (typeof v === "number") td.className = "n";
+      tr.append(td);
+    });
+    body.append(tr);
+  }
+}
+
+async function runQuery() {
+  const qs = $("qstatus");
+  qs.classList.remove("err");
+  qs.textContent = "Running…";
+  const t0 = performance.now();
+  try {
+    const data = await rows($("q").value);
+    renderResult(data);
+    qs.textContent = `${data.length} row${data.length === 1 ? "" : "s"} in ${Math.round(performance.now() - t0)} ms` + (data.length > 200 ? " (showing 200)" : "");
+  } catch (e) {
+    qs.classList.add("err");
+    qs.textContent = e.message;
+  }
+}
+
+async function main() {
+  try {
+    fetch(abs("data/summary.json"))
+      .then((r) => r.json())
+      .then((s) => {
+        $("datalabel").textContent = `${s.data_label} · refreshed ${s.built_at}`;
+      })
+      .catch(() => {});
+    await startDuckDB();
+    await initStatic();
+    await initFilters();
+    await refresh();
+    $("run").disabled = false;
+    $("run").addEventListener("click", runQuery);
+    $("q").addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") runQuery();
+    });
+    await runQuery();
+    setStatus("Ready. Change a filter or write your own query below.");
+    window.__ready = true;
+  } catch (e) {
+    console.error(e);
+    setStatus("Could not start the in-browser engine: " + e.message + ". The findings above and summary.md still contain the results.", true);
+    window.__error = String(e);
+  }
+}
+
+main();

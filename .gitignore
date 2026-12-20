@@ -1,0 +1,15 @@
+data/
+public/
+node_modules/
+target/
+logs/
+dbt/target/
+dbt/logs/
+__pycache__/
+.venv/
+*.duckdb
+*.duckdb.wal
+.env
+.DS_Store
+.devin/config.local.json
+dbt/.user.yml

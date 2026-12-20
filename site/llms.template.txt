@@ -1,0 +1,15 @@
+# Data platform demo: NYC taxi analytics
+
+> A small end-to-end data platform: ingestion, dbt transformations with contract tests, a MotherDuck/DuckDB warehouse, and a browser dashboard that queries the data in-browser with DuckDB-WASM. Built as a portfolio project; everything is open and reproducible.
+
+## Latest build
+{{SUMMARY}}
+
+## Pages and files
+- Dashboard (interactive; runs SQL in your browser): {{SITE_URL}}/
+- Plain-text findings for this build: {{SITE_URL}}/summary.md
+- Machine-readable build facts: {{SITE_URL}}/data/summary.json
+- Source tables (CSV and Parquet): {{SITE_URL}}/data/mart_daily_summary.csv, {{SITE_URL}}/data/mart_hourly_profile.csv, {{SITE_URL}}/data/mart_borough_flows.csv (same names with .parquet)
+
+## How it works
+Ingestion (Python, DuckDB) loads raw trips; dbt cleans them and builds three contract-enforced marts; a scheduled GitHub Actions workflow refreshes the warehouse and redeploys this site. See ARCHITECTURE.md and docs/decisions/ in the repository.

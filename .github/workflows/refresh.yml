@@ -1,0 +1,71 @@
+name: Refresh warehouse and deploy site
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *"   # daily; ingestion skips months that are already loaded
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  # Pull requests: run the whole pipeline on synthetic data. No secrets, no accounts.
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm }
+      - run: make setup
+      - run: make ci
+
+  # main, schedule and manual runs: real data into MotherDuck, then deploy.
+  refresh:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      DBT_TARGET: prod
+      MOTHERDUCK_DB: demo_taxi
+      motherduck_token: ${{ secrets.MOTHERDUCK_TOKEN }}
+      DATA_LABEL: NYC TLC Yellow Taxi trip records (public data; accuracy not guaranteed by the TLC)
+      MONTHS: ${{ vars.MONTHS || '2024-01 2024-02 2024-03' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm }
+      - run: make setup
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Ingest new months into MotherDuck
+        run: python ingestion/load_raw.py --source tlc --target md:${MOTHERDUCK_DB} --months ${MONTHS}
+      - name: Transform and test with dbt
+        run: dbt build --project-dir dbt --profiles-dir dbt
+      - name: Export marts and assemble the site
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          rm -rf public && mkdir -p public
+          python scripts/export_marts.py --source md:${MOTHERDUCK_DB} --out public/data
+          python scripts/build_site.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4

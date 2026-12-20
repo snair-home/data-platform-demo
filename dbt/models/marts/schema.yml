@@ -1,0 +1,71 @@
+version: 2
+
+# The marts are the public contract: the dashboard reads only these tables.
+# `contract.enforced` makes dbt fail the build if a column name or type drifts.
+models:
+  - name: mart_daily_summary
+    description: Trips and fares by pickup date, pickup borough and payment type.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: pickup_date
+        data_type: date
+        data_tests: [not_null]
+      - name: pickup_borough
+        data_type: varchar
+        data_tests: [not_null]
+      - name: payment_type_desc
+        data_type: varchar
+        data_tests: [not_null]
+      - name: trips
+        data_type: bigint
+        data_tests: [not_null]
+      - name: avg_distance_mi
+        data_type: double
+      - name: avg_fare
+        data_type: double
+      - name: fare_total
+        data_type: double
+      - name: tip_total
+        data_type: double
+
+  - name: mart_hourly_profile
+    description: Trips by ISO day of week and hour of day.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: day_of_week
+        data_type: integer
+        data_tests: [not_null]
+      - name: hour_of_day
+        data_type: integer
+        data_tests: [not_null]
+      - name: trips
+        data_type: bigint
+        data_tests: [not_null]
+      - name: avg_fare
+        data_type: double
+      - name: avg_distance_mi
+        data_type: double
+
+  - name: mart_borough_flows
+    description: Trips between pickup and dropoff boroughs.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: pickup_borough
+        data_type: varchar
+        data_tests: [not_null]
+      - name: dropoff_borough
+        data_type: varchar
+        data_tests: [not_null]
+      - name: trips
+        data_type: bigint
+        data_tests: [not_null]
+      - name: avg_fare
+        data_type: double
+      - name: avg_distance_mi
+        data_type: double

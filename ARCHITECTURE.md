@@ -2,6 +2,44 @@
 
 ## Data flow
 
+```mermaid
+flowchart LR
+    subgraph sources["Sources"]
+        tlc["TLC yellow-taxi<br/>monthly parquet"]
+        zones["Zone lookup"]
+    end
+
+    subgraph wh["Warehouse (local DuckDB / MotherDuck)"]
+        rawt[("raw.yellow_trips")]
+        rawz[("raw.taxi_zones")]
+        stg["stg_yellow_trips<br/>(validity rules)"]
+        stgz["stg_taxi_zones"]
+        mds["mart_daily_summary"]
+        mhp["mart_hourly_profile"]
+        mbf["mart_borough_flows"]
+    end
+
+    subgraph site["Static site (GitHub Pages)"]
+        files["CSV / Parquet /<br/>summary.md"]
+        wasm["DuckDB-WASM<br/>in the browser"]
+    end
+
+    tlc -->|load_raw.py| rawt
+    zones -->|load_raw.py| rawz
+    rawt --> stg
+    rawz --> stgz
+    stg --> mds
+    stgz --> mds
+    stg --> mhp
+    stg --> mbf
+    stgz --> mbf
+    mds & mhp & mbf -->|export_marts.py| files
+    files --> wasm
+
+    tests["22 data tests +<br/>quality gates"] -.->|dbt build fails<br/>on violation| stg
+```
+
+
 1. **Ingest.** `ingestion/load_raw.py` reads monthly Parquet files and the zone lookup, casts to a fixed schema, and writes `raw.yellow_trips` and `raw.taxi_zones`. A month that is already loaded is skipped, so scheduled runs are cheap.
 2. **Transform.** dbt builds `stg_yellow_trips` (validity rules), `stg_taxi_zones`, and three marts: `mart_daily_summary`, `mart_hourly_profile`, `mart_borough_flows`.
 3. **Test.** 22 data tests plus enforced column contracts on the marts, a reject-rate gate, a grain check, and a reconciliation that every mart accounts for exactly the staged trips.

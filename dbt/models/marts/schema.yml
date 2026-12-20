@@ -49,6 +49,8 @@ models:
         data_type: double
       - name: avg_distance_mi
         data_type: double
+      - name: avg_speed_mph
+        data_type: double
 
   - name: mart_borough_flows
     description: Trips between pickup and dropoff boroughs.

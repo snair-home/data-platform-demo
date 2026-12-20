@@ -29,6 +29,8 @@ textarea { width: 100%; font: .9rem/1.45 ui-monospace, SFMono-Regular, Menlo, mo
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
 figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .75rem; }
 figcaption { font-size: .9rem; color: var(--muted); margin-bottom: .4rem; }
+.chart-title { display: block; font-size: 1.1rem; color: var(--fg); margin-bottom: .15rem; }
+.chart-note { display: block; font-size: .82rem; }
 .cv { position: relative; height: 16rem; }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid var(--line); }

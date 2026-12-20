@@ -82,6 +82,49 @@ function draw(id, type, labels, data, label, color) {
   });
 }
 
+const PAYMENT_COLORS = {
+  "Credit card": "#2563eb",
+  "Flex Fare": "#f59e0b",
+  "Cash": "#0f766e",
+  "No charge": "#8b5cf6",
+  "Dispute": "#dc2626",
+  "Other": "#94a3b8",
+};
+
+async function drawPaymentMix() {
+  const mix = await rows(`
+    SELECT strftime(date_trunc('week', pickup_date), '%Y-%m-%d') AS wk,
+           payment_type_desc AS pay, sum(trips) AS trips
+    FROM mart_daily_summary GROUP BY 1, 2 ORDER BY 1`);
+  const weeks = [...new Set(mix.map((r) => r.wk))].sort();
+  const totals = Object.fromEntries(weeks.map((w) => [w, 0]));
+  for (const r of mix) totals[r.wk] += r.trips;
+  const types = Object.keys(PAYMENT_COLORS).filter((t) => mix.some((r) => r.pay === t));
+  const datasets = types.map((t) => ({
+    label: t,
+    backgroundColor: PAYMENT_COLORS[t],
+    data: weeks.map((w) => {
+      const r = mix.find((x) => x.wk === w && x.pay === t);
+      return r ? (100 * r.trips) / totals[w] : 0;
+    }),
+  }));
+  charts["c-paymix"]?.destroy();
+  charts["c-paymix"] = new Chart($("c-paymix"), {
+    type: "bar",
+    data: { labels: weeks, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: { legend: { display: true, labels: { color: css("--muted") } } },
+      scales: {
+        x: { stacked: true, ticks: { color: css("--muted"), maxTicksLimit: 10 }, grid: { color: css("--line") } },
+        y: { stacked: true, max: 100, ticks: { color: css("--muted"), callback: (v) => v + "%" }, grid: { color: css("--line") } },
+      },
+    },
+  });
+}
+
 async function refresh() {
   const w = where();
   const [k] = await rows(`
@@ -105,6 +148,8 @@ async function refresh() {
 async function initStatic() {
   const hourly = await rows(`SELECT hour_of_day AS h, sum(trips) AS trips FROM mart_hourly_profile GROUP BY 1 ORDER BY 1`);
   draw("c-hourly", "bar", hourly.map((r) => `${r.h}:00`), hourly.map((r) => r.trips), "Trips", css("--accent2"));
+
+  await drawPaymentMix();
 
   const flows = await rows(`SELECT pickup_borough, dropoff_borough, trips, avg_fare FROM mart_borough_flows ORDER BY trips DESC LIMIT 10`);
   const tb = $("t-flows").querySelector("tbody");

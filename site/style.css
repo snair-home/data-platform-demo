@@ -25,6 +25,7 @@ textarea { width: 100%; font: .9rem/1.45 ui-monospace, SFMono-Regular, Menlo, mo
 .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .75rem 1rem; display: flex; flex-direction: column; }
 .kpi .v { font-size: 1.6rem; font-weight: 650; }
 .kpi .l { color: var(--muted); font-size: .85rem; }
+.charts figure.wide { grid-column: 1 / -1; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
 figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .75rem; }
 figcaption { font-size: .9rem; color: var(--muted); margin-bottom: .4rem; }

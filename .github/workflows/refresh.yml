@@ -45,7 +45,6 @@ jobs:
       MOTHERDUCK_DB: demo_taxi
       motherduck_token: ${{ secrets.MOTHERDUCK_TOKEN }}
       DATA_LABEL: NYC TLC Yellow Taxi trip records (public data; accuracy not guaranteed by the TLC)
-      MONTHS: ${{ vars.MONTHS || '2024-01 2024-02 2024-03' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -58,7 +57,7 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v6
       - name: Ingest new months into MotherDuck
-        run: .venv/bin/python ingestion/load_raw.py --source tlc --target md:${MOTHERDUCK_DB} --months ${MONTHS}
+        run: .venv/bin/python ingestion/load_raw.py --source tlc --target md:${MOTHERDUCK_DB} --latest 3
       - name: Transform and test with dbt
         run: .venv/bin/dbt build --project-dir dbt --profiles-dir dbt
       - name: Export marts and assemble the site

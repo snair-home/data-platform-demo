@@ -70,6 +70,13 @@ def main() -> None:
     total_all = sum(p[1] for p in payments)
     pay_txt = ", ".join(f"{n} {100 * t / total_all:.0f}%" for n, t in payments)
     bor_txt = ", ".join(f"{n} ({t:,})" for n, t in boroughs)
+    flex = next((t for n, t in payments if n == "Flex Fare"), 0)
+    flex_line = ""
+    if flex:
+        flex_line = (
+            f"- Flex Fare trips (payment_type 0: app-booked, upfront-price) are {100 * flex / total_all:.0f}% of all trips."
+            " They carry no recorded tips, passenger counts or rate codes in the source data.\n"
+        )
 
     md = f"""Data: {label}.
 Refreshed: {built_at}.
@@ -80,7 +87,7 @@ Findings in this build:
 - Top pickup boroughs by trips: {bor_txt}.
 - Busiest hour of day is {int(busiest[0])}:00; busiest day of week is {DAYS[int(busiest_day[0]) - 1]}.
 - Payment mix by trips: {pay_txt}.
-- Tips on credit-card trips average {card}% of the fare (cash tips are not recorded in the source).
+{flex_line}- Tips on credit-card trips average {card}% of the fare (cash tips are not recorded in the source).
 - Largest borough flow: {top_flow[0]} to {top_flow[1]} with {int(top_flow[2]):,} trips.
 """
     (out / "summary.md").write_text(md, encoding="utf-8")

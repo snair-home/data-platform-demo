@@ -10,7 +10,7 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: ["Credit card", "Cash", "No charge", "Dispute", "Other"]
+                values: ["Flex Fare", "Credit card", "Cash", "No charge", "Dispute", "Other"]
   - name: stg_taxi_zones
     description: Taxi zone lookup (zone to borough).
     columns:
